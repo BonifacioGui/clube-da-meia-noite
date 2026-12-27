@@ -26,6 +26,7 @@ export function ClubPage({ club }: { club: ReadingClub }) {
   const [penalty, setPenalty] = useState("");
   const [vault, setVault] = useState("10");
   const [transferTo, setTransferTo] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   useEffect(() => { if (!roomDirty && club.room) queueMicrotask(() => setRoomName(club.room!.name)); }, [club.room, roomDirty]);
   useEffect(() => { if (!goalDirty && club.data) queueMicrotask(() => { setDays(club.data!.weeklyGoal.days); setMinutes(club.data!.weeklyGoal.minutes); }); }, [club.data, goalDirty]);
@@ -56,6 +57,14 @@ export function ClubPage({ club }: { club: ReadingClub }) {
   };
   const saveName = async () => { if (await club.renameRoom(roomName.trim())) setRoomDirty(false); };
   const saveGoal = async () => { if (await club.updateGoal(days, minutes)) setGoalDirty(false); };
+  const generateInvite = async () => {
+    setInviteBusy(true);
+    try { await club.createInvite(); } finally { setInviteBusy(false); }
+  };
+  const copyInvite = async () => {
+    try { await navigator.clipboard.writeText(inviteUrl); toast.success("Link copiado"); }
+    catch { toast.error("Não foi possível copiar automaticamente. Selecione e copie o link."); }
+  };
   const leave = () => club.leaveRoom(isOwner && partner ? transferTo : undefined);
 
   return <div className="club-layout">
@@ -69,8 +78,8 @@ export function ClubPage({ club }: { club: ReadingClub }) {
       <div className="section-title"><div><span className="overline">CONVITE SEGURO</span><h2>{isFull ? "Clube completo" : "O segundo lugar está livre"}</h2></div>{isFull ? <UsersRound size={22} /> : <UserPlus size={22} />}</div>
       {isFull ? <div className="full-room-state"><CheckCircle2 size={20} /><p>A dupla está formada. Novos convites ficam indisponíveis enquanto os dois membros estiverem na sala.</p></div> : isOwner ? <>
         <p>O link é temporário, só pode ser usado uma vez e substitui qualquer convite anterior.</p>
-        <div className="invite-actions"><button className="primary-button" onClick={() => void club.createInvite()}>{club.data.activeInvite ? "Gerar outro link" : "Gerar convite"}</button>{club.data.activeInvite && <button className="ghost-button danger-button" onClick={() => void club.revokeInvite()}><Link2Off size={15} /> Revogar convite</button>}</div>
-        {inviteUrl && <div className="invite-code"><span>{inviteUrl}</span><button aria-label="Copiar link" onClick={() => { void navigator.clipboard.writeText(inviteUrl); toast.success("Link copiado"); }}><Copy size={15} /></button></div>}
+        <div className="invite-actions"><button className="primary-button" disabled={inviteBusy} onClick={() => void generateInvite()}>{inviteBusy ? "Gerando…" : club.data.activeInvite ? "Gerar outro link" : "Gerar convite"}</button>{club.data.activeInvite && <button className="ghost-button danger-button" disabled={inviteBusy} onClick={() => void club.revokeInvite()}><Link2Off size={15} /> Revogar convite</button>}</div>
+        {inviteUrl && <div className="invite-code"><span>{inviteUrl}</span><button aria-label="Copiar link" onClick={() => void copyInvite()}><Copy size={15} /></button></div>}
         {club.data.activeInvite && !inviteUrl && <div className="invite-private-note"><Link2Off size={16} /><span>Há um convite ativo. Por segurança, o token não é recuperado do banco; gere outro link se precisar copiá-lo.</span></div>}
         {inviteExpiry && <small>Expira em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(inviteExpiry))}</small>}
       </> : <p>A pessoa proprietária da sala pode gerar ou revogar o convite.</p>}

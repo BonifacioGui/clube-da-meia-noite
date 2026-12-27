@@ -68,6 +68,8 @@ Em um projeto Supabase novo, aplique uma única vez e na ordem as migrations de 
 - `20261001000100_clube_core.sql`
 - `20261007000100_stage3_consistency_realtime.sql`
 
+Aplique a nova migration `20261227000100_invite_pgcrypto_search_path.sql` também aos projetos existentes. Ela ajusta apenas a resolução das funções criptográficas nas duas RPCs de convite, sem alterar dados, RLS ou permissões. O deploy do GitHub Pages não aplica migrations no Supabase.
+
 Domínios persistidos:
 
 - `auth.users` + `profiles`: conta e identidade individual.

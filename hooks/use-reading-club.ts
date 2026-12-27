@@ -9,9 +9,9 @@ import { progressionForXp } from "@/utils/gamification";
 import * as backend from "@/services/supabase-club";
 import { getSupabase } from "@/lib/supabase";
 import { isOffline } from "@/lib/pwa";
+import { clubErrorMessage as message } from "@/lib/club-rpc";
 
 const emptyState = (): ClubState => ({ schemaVersion: 2, activeProfileId: null, activeRoomId: null, profiles: [], rooms: [], memberships: [], books: [], sessions: [], weeklyGoals: [], weeklyPacts: [], pactCards: [], vaultEntries: [], weeklyResults: [], roomInvites: [] });
-const message = (error: unknown) => error instanceof Error ? error.message : "Não foi possível concluir a operação.";
 
 export function useReadingClub(user: User | null) {
   const [state, setState] = useState<ClubState>(emptyState);

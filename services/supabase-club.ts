@@ -1,4 +1,5 @@
 import { requireSupabase } from "@/lib/supabase";
+import { parseInviteResult } from "@/lib/club-rpc";
 import type { Book, BookStatus, CardKind, CardOption, ClubState } from "@/types/reading";
 import { dateKey, getWeekStart } from "@/utils/domain";
 
@@ -66,7 +67,7 @@ export async function loadClubState(userId: string): Promise<ClubState> {
 
 export async function createRoom(name: string) { const { error } = await requireSupabase().rpc("create_room", { room_name: name.trim() }); if (error) throw error; }
 export async function joinRoom(token: string) { const { error } = await requireSupabase().rpc("join_room_by_invite", { raw_token: token.trim() }); if (error) throw error; }
-export async function createInvite(roomId: string) { const { data, error } = await requireSupabase().rpc("create_room_invite", { target_room: roomId }); if (error) throw error; const invite = rows(data)[0]; return { token: text(invite?.token), expiresAt: text(invite?.expires_at) }; }
+export async function createInvite(roomId: string) { const { data, error } = await requireSupabase().rpc("create_room_invite", { target_room: roomId }); if (error) throw error; return parseInviteResult(data); }
 export async function revokeInvites(roomId: string) { const { error } = await requireSupabase().rpc("revoke_room_invites", { target_room: roomId }); if (error) throw error; }
 export async function renameRoom(roomId: string, name: string) { const { error } = await requireSupabase().rpc("rename_room", { target_room: roomId, new_name: name.trim() }); if (error) throw error; }
 export async function updateProfile(userId: string, displayName: string, accent: string) { const { error } = await requireSupabase().from("profiles").update({ display_name: displayName.trim(), accent }).eq("id", userId); if (error) throw error; }

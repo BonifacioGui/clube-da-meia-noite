@@ -11,7 +11,8 @@
     "postbuild": "node scripts/prepare-pages.mjs",
     "preview": "node scripts/serve-pages.mjs",
     "lint": "eslint . --ignore-pattern out --ignore-pattern .next",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

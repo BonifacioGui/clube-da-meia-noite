@@ -1,5 +1,6 @@
 "use client";
 
+import { Portrait } from "./night";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Coins, Copy, DoorOpen, Link2Off, Plus, Radio, Save, Shuffle, Trash2, Trophy, UserPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -71,7 +72,7 @@ export function ClubPage({ club }: { club: ReadingClub }) {
     <section className="panel-card profile-section room-section">
       <div className="section-title"><div><span className="overline">CLUBE</span><h2>Identidade e membros</h2></div><span className={`sync-badge sync-${club.syncStatus}`}><Radio size={13} /> {syncCopy}</span></div>
       {isOwner ? <div className="room-name-editor"><label>Nome do clube<input maxLength={80} value={roomName} onChange={(event) => { setRoomName(event.target.value); setRoomDirty(true); }} /></label><button className="ghost-button" disabled={!roomDirty || !roomName.trim()} onClick={() => void saveName()}><Save size={15} /> Salvar nome</button></div> : <div className="room-readonly"><small>NOME DO CLUBE</small><strong>{club.room.name}</strong></div>}
-      <div className="member-roster">{club.data.users.map((user) => <article key={user.id}><span style={{ background: user.accent }}>{user.initials}</span><div><strong>{user.name}{user.id === club.activeProfile!.id ? " · você" : ""}</strong><small>{user.id === club.room!.ownerProfileId ? "Proprietário" : "Membro"}</small></div><CheckCircle2 size={16} /></article>)}</div>
+      <div className="member-roster">{club.data.users.map((user) => <article key={user.id}><Portrait user={user}/><div><strong>{user.name}{user.id === club.activeProfile!.id ? " · você" : ""}</strong><small>{user.id === club.room!.ownerProfileId ? "Proprietário" : "Membro"}</small></div><CheckCircle2 size={16} /></article>)}</div>
     </section>
 
     <section className="panel-card profile-section invite-section">

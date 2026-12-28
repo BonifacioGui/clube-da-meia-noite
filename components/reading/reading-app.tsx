@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Award, BookHeart, BookOpen, CircleUserRound, Flame, History, Home, LibraryBig, MoonStar, Play, Settings2, Sparkles, UsersRound } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
+import { Portrait, useSignals } from "./night";
 import { Dashboard } from "@/components/reading/dashboard";
 import { LibraryPage } from "@/components/reading/library-page";
 import { AchievementsPage } from "@/components/reading/achievements-page";
@@ -19,7 +20,7 @@ import { BackendSetupPage } from "@/components/reading/backend-setup-page";
 
 type Tab = "home" | "library" | "read" | "achievements" | "history" | "club" | "profile";
 const navItems = [
-  { id: "home", label: "Início", icon: Home }, { id: "library", label: "Biblioteca", icon: LibraryBig },
+  { id: "home", label: "Início", icon: Home }, { id: "library", label: "Estante", icon: LibraryBig },
   { id: "read", label: "Ler", icon: Play }, { id: "achievements", label: "Conquistas", icon: Award },
   { id: "history", label: "Histórico", icon: History }, { id: "club", label: "Clube", icon: Settings2 }, { id: "profile", label: "Perfil", icon: CircleUserRound },
 ] as const;
@@ -27,7 +28,7 @@ const pageMeta = {
   home: { eyebrow: "NOSSA SEMANA", title: "A constância fica melhor a dois.", description: "", icon: UsersRound },
   library: { eyebrow: "ESTANTES DO CLUBE", title: "Biblioteca", description: "Sua leitura e a estante da sua dupla", icon: BookHeart },
   achievements: { eyebrow: "SALA DE TROFÉUS", title: "Conquistas", description: "Pequenos marcos de uma grande jornada", icon: Sparkles },
-  history: { eyebrow: "MEMÓRIA DO CLUBE", title: "Histórico", description: "Sessões e pactos derivados dos registros persistidos", icon: History },
+  history: { eyebrow: "MEMÓRIA DO CLUBE", title: "Histórico", description: "Leituras e pactos da dupla", icon: History },
   club: { eyebrow: "NOSSO ESPAÇO", title: "Clube", description: "Convite, metas, pactos e cofre da sala", icon: Settings2 },
   profile: { eyebrow: "SUA CONTA", title: "Perfil", description: "Identidade, segurança e sessão", icon: CircleUserRound },
 };
@@ -38,9 +39,12 @@ export function ReadingApp({ inviteToken }: { inviteToken?: string }) {
   useReadingClubTools(club);
   const [tab, setTab] = useState<Exclude<Tab, "read">>("home");
   const [readerOpen, setReaderOpen] = useState(false);
+  const [live,setLive]=useState(false);
+  const signals=useSignals(club.room?.id,club.activeProfile?.id,live && readerOpen);
   const meta = useMemo(() => pageMeta[tab], [tab]);
   const navigate = (next: Tab) => {
-    if (next === "read") return setReaderOpen(true);
+    if (next === "read" && club.currentBook()) return setReaderOpen(true);
+    if(next==="read") next="library";
     setTab(next); window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -63,22 +67,22 @@ export function ReadingApp({ inviteToken }: { inviteToken?: string }) {
           ); })}
         </nav>
         <div className="side-cta"><span className="seal"><BookOpen size={19} /></span><p>Nível {club.activeProgress.level}</p><strong>{club.activeProgress.name}</strong><div className="mini-progress"><i style={{ width: `${club.activeProgress.progress}%` }} /></div><small>{club.activeProgress.xp} / {club.activeProgress.nextXp} XP</small></div>
-        <button className="read-now" onClick={() => setReaderOpen(true)}><Play size={17} fill="currentColor" /> Começar a ler</button>
+        <button className="read-now" onClick={() => navigate("read")}><Play size={17} fill="currentColor" /> {club.currentBook()?"Continuar leitura":"Escolher livro"}</button>
       </aside>
       <main className="main-area">
-        <header className="topbar"><div className="mobile-brand"><MoonStar size={19} /><span>Meia-Noite</span></div><div className="top-actions">{club.storageError && <div className="storage-warning">{club.storageError}</div>}<div className="pill-stat"><Flame size={16} /> {club.data.coupleStreak} semanas</div><div className="avatar-stack" aria-label="Membros da sala">{club.data.users.map((user) => <span key={user.id} style={{ background: user.accent }}>{user.initials}</span>)}</div></div></header>
-        <section className="page-heading"><div><p className="eyebrow"><meta.icon size={14} /> {meta.eyebrow}</p><h1>{meta.title}</h1><p>{tab === "home" ? club.weekLabel : meta.description}</p></div>{tab === "home" && <button className="desktop-start" disabled={!club.currentBook()} onClick={() => setReaderOpen(true)}><Play size={18} fill="currentColor" /> Começar a ler</button>}</section>
-        {tab === "home" && <Dashboard club={club} onStartReading={() => setReaderOpen(true)} />}
-        {tab === "library" && <LibraryPage club={club} />}
+        <header className="topbar"><div className="mobile-brand"><MoonStar size={19} /><span>Meia-Noite</span></div><div className="top-actions">{club.storageError && <div className="storage-warning">{club.storageError}</div>}<div className="pill-stat"><Flame size={16} /> {club.data.coupleStreak} semanas</div><div className="avatar-stack" aria-label="Membros da sala">{club.data.users.map((user) => <Portrait key={user.id} user={user}/>)}</div></div></header>
+        {tab!=="home" && <section className="page-heading"><div><p className="eyebrow"><meta.icon size={14} /> {meta.eyebrow}</p><h1>{meta.title}</h1><p>{meta.description}</p></div></section>}
+        {tab === "home" && <Dashboard club={club} signals={signals} go={navigate} />}
+        {tab === "library" && <LibraryPage club={club} extras={signals.ready} />}
         {tab === "achievements" && <AchievementsPage club={club} />}
         {tab === "history" && <HistoryPage club={club} />}
         {tab === "club" && <ClubPage club={club} />}
-        {tab === "profile" && <ProfilePage club={club} email={auth.user.email ?? ""} onSignOut={auth.signOut} />}
+        {tab === "profile" && <ProfilePage go={navigate} club={club} email={auth.user.email ?? ""} onSignOut={auth.signOut} />}
       </main>
       <nav className="bottom-nav" aria-label="Navegação mobile">
-        {navItems.map((item) => { const Icon = item.icon; if (item.id === "read") return <button key={item.id} className="read-tab" onClick={() => navigate("read")} aria-label="Começar a ler"><span><Icon size={23} fill="currentColor" /></span><small>Ler</small></button>; return <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => navigate(item.id)}><Icon size={20} /><small>{item.label}</small></button>; })}
+        {navItems.filter(item=>item.id!=="achievements" && item.id!=="history").map((item) => { const Icon = item.icon; if (item.id === "read") return <button key={item.id} className="read-tab" onClick={() => navigate("read")} aria-label="Começar a ler"><span><Icon size={23} fill="currentColor" /></span><small>Ler</small></button>; return <button key={item.id} className={tab === item.id || (item.id==="profile" && (tab==="history"||tab==="achievements")) ? "active" : ""} onClick={() => navigate(item.id)}><Icon size={20} /><small>{item.label}</small></button>; })}
       </nav>
-      <ReadingDialog open={readerOpen} onOpenChange={setReaderOpen} club={club} />
+      <ReadingDialog key={club.activeProfile?.id} setLive={setLive} open={readerOpen} onOpenChange={setReaderOpen} club={club} />
       <Toaster position="top-center" />
     </div>
   );

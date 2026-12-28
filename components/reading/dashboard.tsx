@@ -1,36 +1,50 @@
 "use client";
-import { BookOpen, CalendarDays, Coins, Dices, Flame, Gift, Play, Skull, Sparkles, Target, Timer, Trophy, UsersRound, WalletCards, Zap } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
+import { useState } from "react";
+import { Play, Plus, Dices, Gift, Feather, ChevronRight } from "lucide-react";
+import { addDays,dateKey,getWeekStart } from "@/utils/domain";
 import type { ReadingClub } from "@/hooks/use-reading-club";
+import { Jacket,Portrait,type useSignals } from "./night";
 
-export function Dashboard({ club, onStartReading }: { club: ReadingClub; onStartReading: () => void }) {
-  if (!club.data) return null;
-  const { data } = club; const memberProgress = data.users.map((user) => { const days = Math.min(100, (user.daysThisWeek / data.weeklyGoal.days) * 100); const minutes = Math.min(100, (user.minutesThisWeek / data.weeklyGoal.minutes) * 100); return Math.min(days, minutes); }); const pairProgress = Math.round(memberProgress.length ? Math.min(...memberProgress) : 0);
-  return <div className="dashboard-grid">
-    <section className="hero-card">
-      <div className="hero-copy"><span className="hero-kicker"><Flame size={15} fill="currentColor" /> RITUAL EM ANDAMENTO</span><h2><b>{data.coupleStreak} semanas</b> construindo uma história juntos.</h2><p>Vocês já percorreram <strong>{pairProgress}%</strong> do pacto desta semana.</p></div>
-      <div className="week-ring" style={{ "--progress": `${pairProgress * 3.6}deg` } as React.CSSProperties}><div><strong>{pairProgress}%</strong><span>da meta</span></div></div>
+export function Dashboard({club,signals,go}:{club:ReadingClub;signals:ReturnType<typeof useSignals>;go:(tab:"library"|"read"|"club"|"history")=>void}) {
+  const [draft,edit]=useState<string|null>(null);
+  const data=club.data;
+  if(!data)return null;
+  const {users,weeklyGoal:goal}=data;
+  const book=club.currentBook();
+  const me=users.find(u=>u.id===data.activeUserId);
+  const week=getWeekStart();
+  const percent=Math.floor(100*Math.min(1,...users.map(u=>Math.min(u.daysThisWeek/goal.days,u.minutesThisWeek/goal.minutes))));
+  const remaining=me?[Math.max(0,goal.days-me.daysThisWeek),Math.max(0,goal.minutes-me.minutesThisWeek)]:[0,0];
+  const pages=book?.totalPages?Math.min(100,Math.round(100*book.currentPage/book.totalPages)):0;
+  return <div className="night-home">
+    <section className="spotlight"><div className="sky" aria-hidden/><Jacket book={book}/>
+      <div className="lead"><small>{book?"Sua leitura":"Sua estante"}</small>
+      <h1>{book?.title || "O primeiro capítulo"}</h1>
+      <p>{book?.author || "Escolha um livro para começar."}</p>
+      {book && <div className="page-meter">Página {book.currentPage}{!!book.totalPages && <> de {book.totalPages} · {pages}%<progress max={100} value={pages}/></>}</div>}
+      <button className="primary-button" onClick={()=>go(book?"read":"library")}>{book?<Play size={16} fill="currentColor"/>:<Plus size={18}/>}{book?"Continuar leitura":"Escolher livro"}</button></div>
     </section>
-    <section className="stats-row">
-      <div className="mini-stat"><span><Zap size={17} /></span><div><small>XP acumulado pelo clube</small><strong>{club.clubXp.toLocaleString("pt-BR")}</strong></div></div>
-      <div className="mini-stat"><span><Trophy size={17} /></span><div><small>Seu nível</small><strong>{club.activeProgress.level} · {club.activeProgress.name}</strong></div></div>
-      <div className="mini-stat"><span><WalletCards size={17} /></span><div><small>Cofre</small><strong>{data.vault.balance.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong></div></div>
+    <section className="week-panel"><div className="lunar-head"><div><small>{club.weekLabel}</small><h2>Nossa semana</h2></div><strong>{percent}%</strong><span className="luna" aria-hidden><i style={{transform:"translateX(-"+percent+"%)"}}/></span></div>
+      <div className="pair">{users.map(u=><article key={u.id}><Portrait user={u}/><h3>{u.name.split(" ")[0]}</h3>
+      <p>{signals.live(u.id)?"Lendo agora":club.currentBook(u.id)?.title || "Sem livro atual"}</p>
+      <b>{u.daysThisWeek}/{goal.days} dias</b><progress max={goal.days} value={u.daysThisWeek}/>
+      <b>{u.minutesThisWeek}/{goal.minutes} min</b><progress max={goal.minutes} value={u.minutesThisWeek}/>
+      </article>)}
+      {users.length<2 && <button className="empty-seat" onClick={()=>go("club")}><Plus/>Convidar para o clube</button>}</div>
+      <div className="week-days">{Array.from("STQQSSD").map((letter,i)=>{
+        const key=dateKey(addDays(week,i));
+        const count=users.filter(u=>data.sessions.some(s=>s.profileId===u.id&&s.occurredOn===key)).length;
+        return <div key={key} title={key+" · "+count+" leitores"}>{letter}<span className={"day-"+count}>{Number(key.slice(-2))}</span></div>;
+      })}</div>
+      <p>{remaining[0]||remaining[1]?"Sua meta · faltam "+[remaining[0]?remaining[0]+" dia"+(remaining[0]===1?"":"s"):"",remaining[1]?remaining[1]+" min":""].filter(Boolean).join(" e "):"Você cumpriu sua meta semanal!"}</p>
+      {users.length===2 && <p>Azul · um leitor　Dourado · os dois</p>}
     </section>
-    <section className="reader-section panel-card">
-      <div className="section-title"><div><span className="overline">LEITORES DA SEMANA</span><h2>O capítulo de cada um</h2></div><span className="quiet-badge"><CalendarDays size={14} /> semana atual</span></div>
-      <div className="reader-grid">{data.users.map((user) => { const book = club.currentBook(user.id); const dayProgress = Math.round((user.daysThisWeek / data.weeklyGoal.days) * 100); const minuteProgress = Math.round((user.minutesThisWeek / data.weeklyGoal.minutes) * 100); const progress = Math.min(dayProgress, minuteProgress); const pageProgress = book?.totalPages ? Math.round((book.currentPage / book.totalPages) * 100) : 0; return <article className="reader-card" key={user.id}>
-        <div className="reader-head"><span className="reader-avatar" style={{ background: user.accent }}>{user.initials}</span><div><h3>{user.name}</h3><p><Flame size={13} fill="currentColor" /> {user.streak} dias seguidos</p></div><strong>{Math.min(100, progress)}%</strong></div>
-        <Progress value={Math.min(100, progress)} className="reader-progress" />
-        <div className="reader-numbers"><span><b>{user.daysThisWeek}/{data.weeklyGoal.days}</b> dias</span><span><b>{user.minutesThisWeek}</b> min</span><span><b>{user.xp}</b> XP</span></div>
-        <div className="current-book"><span className="tiny-cover" style={{ background: book?.color }}><BookOpen size={15} /></span><div><small>LENDO AGORA</small><strong>{book?.title ?? "Escolha um livro"}</strong><p>{pageProgress}% concluído</p></div></div>
-      </article>; })}{data.users.length < 2 && <article className="reader-card invite-reader"><span><UsersRound size={22} /></span><h3>O outro lugar está esperando</h3><p>Abra Clube para gerar um link de convite seguro e temporário.</p></article>}</div>
+    <section className="agreement"><header><h2>Nosso pacto</h2><button className="ghost-button" onClick={club.drawPact}><Dices size={16}/>Sortear</button></header>
+      <p><Gift size={18}/>{data.pact.reward || "Recompensa a sortear"}</p><p><Feather size={18}/>{data.pact.penalty || "Consequência a sortear"}</p>
+      <button className="text-link" onClick={()=>go("club")}>Metas e cofre <ChevronRight size={16}/></button>
     </section>
-    <section className="pact-card panel-card">
-      <div className="section-title"><div><span className="overline">PACTO DA SEMANA</span><h2>Nosso combinado</h2></div><button className="ghost-button" onClick={club.drawPact}><Dices size={16} /> Sortear pacto</button></div>
-      <div className="pact-list"><div className="pact-item target"><span><Target size={20} /></span><div><small>META</small><strong>{data.weeklyGoal.days} dias e {data.weeklyGoal.minutes} minutos</strong></div></div><div className="pact-item reward"><span><Gift size={20} /></span><div><small>RECOMPENSA</small><strong>{data.pact.reward || "Ainda não sorteada"}</strong></div></div><div className="pact-item penalty"><span><Skull size={20} /></span><div><small>PENALIDADE LEVE</small><strong>{data.pact.penalty || "Ainda não sorteada"}</strong></div></div></div>
-      <button className="mobile-start" disabled={!club.currentBook()} onClick={onStartReading}><Play size={18} fill="currentColor" /> {club.currentBook() ? "Começar a ler" : "Escolha um livro atual"}</button>
-    </section>
-    <section className="activity-card panel-card"><div className="section-title"><div><span className="overline">ÚLTIMAS PÁGINAS</span><h2>Ritmo recente</h2></div></div><div className="activity-list">{data.sessions.slice(0, 3).map((session) => { const user = club.state.profiles.find((item) => item.id === session.profileId); const book = data.books.find((b) => b.id === session.bookId); return <div key={session.id}><span className="activity-avatar" style={{ background: user?.accent }}>{user?.initials}</span><div><strong>{user?.name ?? "Leitor"} leu {book?.title ?? "um livro"}</strong><p>{session.note ?? "Mais um capítulo concluído."}</p></div><span className="activity-time"><Timer size={13} /> {session.durationMinutes} min</span></div>; })}{data.sessions.length === 0 && <div className="empty-line"><BookOpen size={18} /><p>A primeira sessão da sala aparecerá aqui.</p></div>}</div></section>
-    <section className="vault-card"><div><span className="vault-icon"><Coins size={24} /></span><p>Cofre da Leitura</p><h2>{data.vault.balance.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</h2><small>Para livros e experiências que rendem boas histórias.</small></div><Sparkles className="vault-spark" /></section>
+    {signals.ready && users.length===2 && <section className="letters"><h2>Bilhetes</h2>{users.map(u=>signals.note(u.id)&&<blockquote key={u.id}>{signals.note(u.id)}<small>{u.name}</small></blockquote>)}
+    {draft===null?<button className="text-link" onClick={()=>edit(signals.note(data.activeUserId))}>{signals.note(data.activeUserId)?"Editar meu bilhete":"Deixar um bilhete"}</button>:<div className="club-form"><textarea aria-label="Seu bilhete para a dupla" maxLength={180} value={draft} onChange={e=>edit(e.target.value)}/><button className="ghost-button" disabled={!draft.trim()&&!signals.note(data.activeUserId)} onClick={async()=>{if(await signals.send(draft))edit(null);}}>{draft.trim()?"Salvar bilhete":"Remover bilhete"}</button><button onClick={()=>edit(null)}>Cancelar</button></div>}</section>}
+    <button className="memory-link" onClick={()=>go("history")}>Histórico da dupla · {club.clubXp} XP <ChevronRight size={18}/></button>
   </div>;
 }

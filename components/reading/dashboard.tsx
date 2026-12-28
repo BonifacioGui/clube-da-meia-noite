@@ -1,4 +1,5 @@
 "use client";
+import { progressText, kinds } from "@/lib/work-progress";
 import { useState } from "react";
 import { Play, Plus, Dices, Gift, Feather, ChevronRight } from "lucide-react";
 import { addDays,dateKey,getWeekStart } from "@/utils/domain";
@@ -18,10 +19,10 @@ export function Dashboard({club,signals,go}:{club:ReadingClub;signals:ReturnType
   const pages=book?.totalPages?Math.min(100,Math.round(100*book.currentPage/book.totalPages)):0;
   return <div className="night-home">
     <section className="spotlight"><div className="sky" aria-hidden/><Jacket book={book}/>
-      <div className="lead"><small>{book?"Sua leitura":"Sua estante"}</small>
+      <div className="lead"><small>{book?kinds[book.kind??"book"]+" em leitura":"Sua estante"}</small>
       <h1>{book?.title || "O primeiro capítulo"}</h1>
       <p>{book?.author || "Escolha um livro para começar."}</p>
-      {book && <div className="page-meter">Página {book.currentPage}{!!book.totalPages && <> de {book.totalPages} · {pages}%<progress max={100} value={pages}/></>}</div>}
+      {book && <div className="page-meter">{progressText(book.unit,book.currentPage,book.totalPages)}{!!book.totalPages && <> · {pages}%<progress max={100} value={pages}/></>}</div>}
       <button className="primary-button" onClick={()=>go(book?"read":"library")}>{book?<Play size={16} fill="currentColor"/>:<Plus size={18}/>}{book?"Continuar leitura":"Escolher livro"}</button></div>
     </section>
     <section className="week-panel"><div className="lunar-head"><div><small>{club.weekLabel}</small><h2>Nossa semana</h2></div><strong>{percent}%</strong><span className="luna" aria-hidden><i style={{transform:"translateX(-"+percent+"%)"}}/></span></div>

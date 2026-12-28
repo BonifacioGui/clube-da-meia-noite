@@ -1,3 +1,4 @@
+import { kindOf, unitOf, progressFields } from "@/lib/work-progress";
 import { requireSupabase } from "@/lib/supabase";
 import { parseInviteResult } from "@/lib/club-rpc";
 import type { Book, BookStatus, CardKind, CardOption, ClubState } from "@/types/reading";
@@ -54,8 +55,8 @@ export async function loadClubState(userId: string): Promise<ClubState> {
     profiles: profiles.map((item) => ({ id: text(item.id), name: text(item.display_name), avatar: text(item.avatar_url), initials: text(item.display_name).slice(0, 1).toUpperCase(), accent: text(item.accent) || "#5f8ee6", createdAt: text(item.created_at) })),
     rooms: [{ id: roomId, name: text(roomData.name), ownerProfileId: text(roomData.owner_id), createdAt: text(roomData.created_at) }],
     memberships: memberRows.map((item) => ({ id: `${text(item.room_id)}:${text(item.user_id)}`, roomId, profileId: text(item.user_id), role: item.role === "owner" ? "owner" : "member", joinedAt: text(item.joined_at) })),
-    books: rows(booksResult.data).map((item) => ({ id: text(item.id), roomId, ownerProfileId: text(item.owner_id), cover: "cover_image" in item ? text(item.cover_image) : undefined, title: text(item.title), author: text(item.author), currentPage: Number(item.current_page), totalPages: Number(item.total_pages), status: statusFromDb[text(item.status)] ?? "Quero ler", color: text(item.color), createdAt: text(item.created_at), completedAt: item.completed_at ? text(item.completed_at) : undefined })),
-    sessions: rows(sessionsResult.data).map((item) => ({ id: text(item.id), roomId, profileId: text(item.user_id), bookId: text(item.book_id), occurredOn: text(item.read_on), durationMinutes: Number(item.duration_minutes), startPage: item.start_page == null ? undefined : Number(item.start_page), endPage: item.end_page == null ? undefined : Number(item.end_page), note: item.note ? text(item.note) : undefined, createdAt: text(item.created_at) })),
+    books: rows(booksResult.data).map((item) => ({ id: text(item.id), roomId, ownerProfileId: text(item.owner_id), kind: kindOf(item.work_kind), unit: unitOf(item.progress_unit), hasProgressFields: 'progress_unit' in item, cover: "cover_image" in item ? text(item.cover_image) : undefined, title: text(item.title), author: text(item.author), currentPage: Number(item.current_page), totalPages: Number(item.total_pages), status: statusFromDb[text(item.status)] ?? "Quero ler", color: text(item.color), createdAt: text(item.created_at), completedAt: item.completed_at ? text(item.completed_at) : undefined })),
+    sessions: rows(sessionsResult.data).map((item) => ({ id: text(item.id), roomId, profileId: text(item.user_id), bookId: text(item.book_id), occurredOn: text(item.read_on), unit: unitOf(item.progress_unit), durationMinutes: Number(item.duration_minutes), startPage: item.start_page == null ? undefined : Number(item.start_page), endPage: item.end_page == null ? undefined : Number(item.end_page), note: item.note ? text(item.note) : undefined, createdAt: text(item.created_at) })),
     weeklyGoals: rows(goalsResult.data).map((item) => ({ id: text(item.id), roomId, weekStart: text(item.week_start), minDays: Number(item.min_days), minMinutes: Number(item.min_minutes) })),
     weeklyPacts: rows(pactsResult.data).map((item) => { const elements = Array.isArray(item.elements) ? item.elements as Row[] : []; return { id: text(item.id), roomId, weekStart: text(item.week_start), reward: text(elements.find((element) => element.kind === "reward")?.title), penalty: text(elements.find((element) => element.kind === "penalty")?.title) }; }),
     pactCards: rows(cardsResult.data).map((item) => ({ id: text(item.id), roomId, kind: text(item.kind) as CardKind, text: text(item.title) })).filter((item) => item.kind === "reward" || item.kind === "penalty"),
@@ -73,8 +74,17 @@ export async function renameRoom(roomId: string, name: string) { const { error }
 export async function updateProfile(userId: string, displayName: string, accent: string, avatar?: string) { const { error } = await requireSupabase().from("profiles").update({ display_name: displayName.trim(), accent, ...(avatar === undefined ? {} : {avatar_url: avatar || null}) }).eq("id", userId); if (error) throw error; }
 export async function saveBook(roomId: string, userId: string, book: Omit<Book, "id" | "roomId" | "ownerProfileId" | "createdAt"> & { id?: string }) {
   const supabase = requireSupabase(); const status = statusToDb[book.status];
+  const fields = progressFields(book.kind, book.unit, book.hasProgressFields);
+  if ("work_kind" in fields && !book.hasProgressFields) {
+    // Check schema before demoting another work marked as reading.
+    const {error} = await supabase.from("books").select("work_kind,progress_unit").limit(0);
+    if (error?.code === "42703" || error?.code === "PGRST204") {
+      throw new Error("Aplique a atualização de tipos e unidades no Supabase para salvar esta obra.");
+    }
+    if (error) throw error;
+  }
   if (status === "reading") { const { error } = await supabase.from("books").update({ status: "want_to_read" }).eq("room_id", roomId).eq("owner_id", userId).eq("status", "reading").neq("id", book.id ?? "00000000-0000-0000-0000-000000000000"); if (error) throw error; }
-  const payload = { ...(book.cover === undefined ? {} : {cover_image: book.cover || null}), room_id: roomId, owner_id: userId, title: book.title.trim(), author: book.author.trim(), current_page: Math.max(0, Math.round(book.currentPage)), total_pages: Math.max(0, Math.round(book.totalPages)), status, color: book.color, completed_at: status === "completed" ? dateKey(new Date()) : null };
+  const payload = { ...fields, ...(book.cover === undefined ? {} : {cover_image: book.cover || null}), room_id: roomId, owner_id: userId, title: book.title.trim(), author: book.author.trim(), current_page: Math.max(0, Math.round(book.currentPage)), total_pages: Math.max(0, Math.round(book.totalPages)), status, color: book.color, completed_at: status === "completed" ? dateKey(new Date()) : null };
   const result = book.id ? await supabase.from("books").update(payload).eq("id", book.id).eq("owner_id", userId) : await supabase.from("books").insert(payload);
   if (result.error) throw result.error;
 }

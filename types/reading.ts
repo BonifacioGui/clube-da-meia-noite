@@ -1,3 +1,4 @@
+import type { Kind, Unit } from "@/lib/work-progress";
 export type MembershipRole = "owner" | "member";
 export type BookStatus = "Quero ler" | "Lendo" | "Concluído";
 export type CardKind = "reward" | "penalty";
@@ -5,8 +6,8 @@ export type CardKind = "reward" | "penalty";
 export type Profile = { avatar?: string; id: string; name: string; initials: string; accent: string; createdAt: string };
 export type Room = { id: string; name: string; ownerProfileId: string; createdAt: string };
 export type Membership = { id: string; roomId: string; profileId: string; role: MembershipRole; joinedAt: string };
-export type Book = { cover?: string; id: string; roomId: string; ownerProfileId: string; title: string; author: string; currentPage: number; totalPages: number; status: BookStatus; color: string; createdAt: string; completedAt?: string };
-export type ReadingSession = { id: string; roomId: string; profileId: string; bookId: string; occurredOn: string; durationMinutes: number; startPage?: number; endPage?: number; note?: string; createdAt: string };
+export type Book = { kind?: Kind; unit?: Unit; hasProgressFields?: boolean; cover?: string; id: string; roomId: string; ownerProfileId: string; title: string; author: string; currentPage: number; totalPages: number; status: BookStatus; color: string; createdAt: string; completedAt?: string };
+export type ReadingSession = { unit?: Unit; id: string; roomId: string; profileId: string; bookId: string; occurredOn: string; durationMinutes: number; startPage?: number; endPage?: number; note?: string; createdAt: string };
 export type WeeklyGoal = { id: string; roomId: string; weekStart: string; minDays: number; minMinutes: number };
 export type WeeklyPact = { id: string; roomId: string; weekStart: string; reward: string; penalty: string };
 export type PactCard = { id: string; roomId: string; kind: CardKind; text: string };

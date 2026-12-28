@@ -25,7 +25,7 @@ export function untilText(unit: Unit | undefined, end?: number) {
   const u = units[unit ?? "page"];
   return end == null ? "" : " · até " + u.article + " " + u.one + " " + end;
 }
-export function progressFields(kind: Kind = "book", unit: Unit = "page", stored = false) {
+export function progressFields(kind: Kind = "book", unit: Unit = "page", stored = false): { work_kind?: Kind; progress_unit?: Unit } {
   if (!stored && kind === "book" && unit === "page") return {};
   return { work_kind: kind, progress_unit: unit };
 }

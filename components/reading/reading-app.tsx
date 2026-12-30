@@ -1,5 +1,6 @@
 "use client";
 
+import { ReaderSpace } from "../reader/space";
 import { useMemo, useState } from "react";
 import { Award, BookHeart, BookOpen, CircleUserRound, Flame, History, Home, LibraryBig, MoonStar, Play, Settings2, Sparkles, UsersRound } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
@@ -35,6 +36,7 @@ const pageMeta = {
 
 export function ReadingApp({ inviteToken }: { inviteToken?: string }) {
   const auth = useAuth();
+  const [pilot,setPilot] = useState<string>();
   const club = useReadingClub(auth.user);
   useReadingClubTools(club);
   const [tab, setTab] = useState<Exclude<Tab, "read">>("home");
@@ -51,8 +53,10 @@ export function ReadingApp({ inviteToken }: { inviteToken?: string }) {
   if (!auth.configured) return <BackendSetupPage />;
   if (auth.loading || !club.hydrated && auth.user) return <div className="app-loading"><MoonStar size={28} /><p>Abrindo o clube…</p></div>;
   if (!auth.user) return <><AuthPage inviteToken={inviteToken} /><Toaster position="top-center" /></>;
+  if (!inviteToken && pilot===auth.user.id) return <ReaderSpace key={auth.user.id} back={()=>setPilot(undefined)} logout={auth.signOut}/>;
+  const enter = <button className="reader-enter" onClick={()=>setPilot(auth.user!.id)}><BookOpen size={16}/> Estante pessoal</button>;
   if (club.storageError && !club.activeProfile) return <div className="app-loading"><MoonStar size={28} /><p>{club.storageError}</p><button className="ghost-button" onClick={() => void club.refresh()}>Tentar novamente</button></div>;
-  if (!club.data) return <><OnboardingPage club={club} inviteToken={inviteToken} /><Toaster position="top-center" /></>;
+  if (!club.data) return <>{!inviteToken && enter}<OnboardingPage club={club} inviteToken={inviteToken} /><Toaster position="top-center" /></>;
 
   return (
     <div className="app-shell">
@@ -70,7 +74,7 @@ export function ReadingApp({ inviteToken }: { inviteToken?: string }) {
         <button className="read-now" onClick={() => navigate("read")}><Play size={17} fill="currentColor" /> {club.currentBook()?"Continuar leitura":"Escolher livro"}</button>
       </aside>
       <main className="main-area">
-        <header className="topbar"><div className="mobile-brand"><MoonStar size={19} /><span>Meia-Noite</span></div><div className="top-actions">{club.storageError && <div className="storage-warning">{club.storageError}</div>}<div className="pill-stat"><Flame size={16} /> {club.data.coupleStreak} semanas</div><div className="avatar-stack" aria-label="Membros da sala">{club.data.users.map((user) => <Portrait key={user.id} user={user}/>)}</div></div></header>
+        <header className="topbar"><div className="mobile-brand"><MoonStar size={19} /><span>Meia-Noite</span></div><div className="top-actions">{club.storageError && <div className="storage-warning">{club.storageError}</div>}{!inviteToken && enter}<div className="pill-stat"><Flame size={16} /> {club.data.coupleStreak} semanas</div><div className="avatar-stack" aria-label="Membros da sala">{club.data.users.map((user) => <Portrait key={user.id} user={user}/>)}</div></div></header>
         {tab!=="home" && <section className="page-heading"><div><p className="eyebrow"><meta.icon size={14} /> {meta.eyebrow}</p><h1>{meta.title}</h1><p>{meta.description}</p></div></section>}
         {tab === "home" && <Dashboard club={club} signals={signals} go={navigate} />}
         {tab === "library" && <LibraryPage club={club} extras={signals.ready} />}
